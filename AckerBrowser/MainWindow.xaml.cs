@@ -203,6 +203,13 @@ public partial class MainWindow : Window
                     if (_activeTab is not null && value is not null) Navigate(_activeTab, value);
                     break;
                 case "newTab": _ = CreateTabAsync(); break;
+                case "windowMinimize": WindowState = WindowState.Minimized; break;
+                case "windowToggleMaximize": WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; break;
+                case "windowClose": Close(); break;
+                case "windowDrag":
+                    if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
+                    try { DragMove(); } catch { }
+                    break;
                 case "closeTab": if (value is not null) CloseTab(value); break;
                 case "selectTab":
                     var selected = _tabs.FirstOrDefault(x => x.Id == value);
@@ -267,151 +274,98 @@ public partial class MainWindow : Window
 
     private const string HomeHtml = """
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acker</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acker</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 18% 5%,#37305c66,transparent 42%),radial-gradient(ellipse at 90% 95%,#12514b55,transparent 42%),#10151e;color:#f3f5fa;font:15px 'Segoe UI',Arial}
-main{text-align:center;width:min(620px,90vw);padding:50px 0 70px}.logo{width:104px;height:104px;border-radius:31px;border:1px solid #ffffff24;background:linear-gradient(145deg,#ffffff1b,#ffffff05);box-shadow:0 22px 70px #0006,inset 0 1px #ffffff25;display:grid;place-items:center;margin:auto;backdrop-filter:blur(22px)}
-.logo svg{width:76px;height:76px;filter:drop-shadow(0 8px 18px #a99bff44)}
-h1{font-size:42px;font-weight:350;letter-spacing:-1.8px;margin:22px 0 6px}p{color:#9aa8b8;font-size:14px;letter-spacing:.15px;margin:0}
-.search{height:54px;margin:32px auto 25px;display:flex;align-items:center;gap:12px;padding:0 19px;border:1px solid #ffffff20;border-radius:28px;background:linear-gradient(110deg,#ffffff13,#ffffff08);box-shadow:0 12px 35px #0003,inset 0 1px #ffffff12;backdrop-filter:blur(22px);max-width:560px}
-.search svg{width:19px;height:19px;stroke:#9aa8b8;fill:none;stroke-width:1.8;flex:none}.search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#f3f5fa;font:14px 'Segoe UI';user-select:text}.search input::placeholder{color:#929eae}.search button{border:0;border-radius:20px;padding:8px 13px;background:#a99bff;color:#171523;font:600 12px 'Segoe UI';cursor:pointer}
-.shortcuts{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:22px auto 0}.shortcut{width:84px;display:flex;flex-direction:column;align-items:center;gap:9px;text-decoration:none;color:#aeb8c7;font-size:11px}.shortcut:hover{color:#fff}.tile{width:48px;height:48px;border-radius:17px;border:1px solid #ffffff19;background:#ffffff0b;display:grid;place-items:center;color:#c4bbff;font-size:18px;transition:.18s}.shortcut:hover .tile{transform:translateY(-3px);background:#ffffff16;border-color:#ffffff30}
-.tip{display:inline-flex;align-items:center;gap:8px;margin-top:43px;padding:11px 17px;border:1px solid #ffffff16;border-radius:30px;background:#ffffff08;color:#9da9b9;font-size:11px}
-.key{padding:3px 7px;border-radius:6px;background:#ffffff12;border:1px solid #ffffff18;color:#d8deea}
-</style>
-</head>
-<body>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{font:13px 'Segoe UI',Arial,sans-serif;color:#e8edf5;background:radial-gradient(ellipse at 13% 5%,rgba(65,53,111,.34),transparent 43%),radial-gradient(ellipse at 94% 96%,rgba(18,91,82,.30),transparent 44%),linear-gradient(120deg,#111722,#0b151b 68%,#0d2022)}
+main{position:relative;width:100%;height:100%;display:grid;place-items:center}
+.center{display:flex;flex-direction:column;align-items:center;transform:translateY(-2px)}
+.logo{width:124px;height:124px;display:grid;place-items:center}
+.logo svg{width:124px;height:124px;filter:drop-shadow(0 8px 22px rgba(105,204,195,.12))}
+.hint{margin-top:14px;padding:10px 17px;border:1px solid rgba(255,255,255,.10);border-radius:24px;background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(255,255,255,.035));box-shadow:inset 0 1px rgba(255,255,255,.05);color:#9ba7b7;font-size:12px;letter-spacing:.1px}
+kbd{font:11px 'Segoe UI';padding:3px 7px;margin:0 3px;border-radius:6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.10);color:#c8d0dc}
+.status{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:10px 17px;border:1px solid rgba(255,255,255,.10);border-radius:24px;background:linear-gradient(110deg,rgba(255,255,255,.075),rgba(255,255,255,.035));box-shadow:inset 0 1px rgba(255,255,255,.05);color:#9aa6b5;font-size:11px;letter-spacing:.1px}
+.spark{position:absolute;right:4.3%;bottom:7.2%;width:52px;height:52px;opacity:.66}
+@media(max-height:520px){.logo,.logo svg{width:90px;height:90px}.hint{margin-top:6px}.status{bottom:7px}}
+</style></head><body>
 <main>
-<div class="logo"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="a" x1="18" y1="82" x2="72" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#67D9C7"/><stop offset=".52" stop-color="#8BBAFF"/><stop offset="1" stop-color="#B8A6FF"/></linearGradient><linearGradient id="b" x1="47" y1="58" x2="87" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#8BBAFF"/><stop offset="1" stop-color="#C4A4FF"/></linearGradient></defs><path d="M13 82 48 14 58 33 32 82H13Z" fill="url(#a)"/><path d="m51 54 17-9 21 37H67L51 54Z" fill="url(#b)"/><path d="m43 67 35-20-9 14-26 6Z" fill="#D8E0FF" fill-opacity=".8"/></svg></div>
-<h1>Acker</h1><p>A quieter place for the web.</p>
-<form class="search" action="https://duckduckgo.com/" method="get"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input name="q" autofocus autocomplete="off" placeholder="Search the web with DuckDuckGo…"><button type="submit">Search</button></form>
-<div class="shortcuts">
-<a class="shortcut" href="https://www.youtube.com"><span class="tile">▶</span><span>YouTube</span></a>
-<a class="shortcut" href="https://github.com"><span class="tile">⌘</span><span>GitHub</span></a>
-<a class="shortcut" href="https://www.wikipedia.org"><span class="tile">W</span><span>Wikipedia</span></a>
-<a class="shortcut" href="https://mail.google.com"><span class="tile">✉</span><span>Gmail</span></a>
-<a class="shortcut" href="https://www.reddit.com"><span class="tile">◉</span><span>Reddit</span></a>
-</div>
-<div class="tip"><span class="key">Ctrl</span> + <span class="key">L</span><span>to focus the address bar</span></div>
-</main>
-</body>
-</html>
+ <div class="center">
+  <div class="logo"><svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+   <defs><linearGradient id="a" x1="20" y1="100" x2="84" y2="13" gradientUnits="userSpaceOnUse"><stop stop-color="#54BDAF"/><stop offset=".48" stop-color="#82BFC5"/><stop offset="1" stop-color="#A7A8D7"/></linearGradient><linearGradient id="b" x1="73" y1="67" x2="105" y2="101" gradientUnits="userSpaceOnUse"><stop stop-color="#819DBE"/><stop offset="1" stop-color="#B6A3D5"/></linearGradient></defs>
+   <path d="M13 101 58 14 71 39 37 101H13Z" fill="url(#a)"/><path d="m63 68 20-11 24 44H82L63 68Z" fill="url(#b)"/><path d="m49 83 45-26-12 17-33 9Z" fill="#D2D8E8" fill-opacity=".78"/>
+  </svg></div>
+  <div class="hint">Press <kbd>Ctrl+K</kbd> to browse the web</div>
+ </div>
+ <div class="status">Acker Shield Engine Active&nbsp; • &nbsp;Memory: WebView2&nbsp; • &nbsp;Built for Windows</div>
+ <svg class="spark" viewBox="0 0 64 64" fill="none"><path d="M32 2C37 19 45 27 62 32 45 37 37 45 32 62 27 45 19 37 2 32 19 27 27 19 32 2Z" fill="#B9C8CC"/></svg>
+</main></body></html>
 """;
 
     private const string ShellHtml = """
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark;--bg:#10151e;--panel:rgba(25,33,45,.91);--surface:rgba(255,255,255,.065);--surface2:rgba(255,255,255,.105);--line:rgba(255,255,255,.105);--text:#edf1f7;--muted:#929eae;--accent:#a99bff;--green:#78d9b2}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:126px;overflow:hidden;background:var(--bg);font:13px 'Segoe UI',Arial,sans-serif;color:var(--text);user-select:none}
-body{background:linear-gradient(115deg,rgba(80,66,125,.10),transparent 35%,rgba(34,111,104,.09)),var(--bg);border-bottom:1px solid var(--line)}
-#top{height:55px;display:flex;align-items:center;padding:7px 13px 4px;gap:10px;background:rgba(21,28,39,.55);border-bottom:1px solid rgba(255,255,255,.055)}
-.brand{height:34px;display:flex;align-items:center;gap:8px;padding:0 13px;border-radius:20px;background:var(--surface);border:1px solid var(--line);font-size:11px;font-weight:750;letter-spacing:1.2px;flex:none}
-.brandmark{width:8px;height:8px;border-radius:50%;background:#63d6a1;box-shadow:0 0 12px #63d6a177}
+:root{color-scheme:dark;--bg:#111923;--surface:rgba(255,255,255,.055);--surface2:rgba(255,255,255,.105);--line:rgba(255,255,255,.105);--text:#e8edf5;--muted:#8995a5;--accent:#a99bff;--green:#68cda5}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:110px;overflow:hidden;background:transparent;color:var(--text);font:13px 'Segoe UI',Arial,sans-serif;user-select:none}
+body{background:linear-gradient(112deg,rgba(74,61,116,.17),transparent 38%,rgba(25,103,96,.12)),rgba(17,25,35,.94);border-bottom:1px solid rgba(255,255,255,.09)}
+#top{height:53px;display:flex;align-items:center;padding:6px 10px 3px;gap:9px;background:rgba(25,32,44,.40);border-bottom:1px solid rgba(255,255,255,.045)}
+.brand{height:33px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:20px;background:rgba(0,0,0,.16);border:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.7px;flex:none}
+.brandmark{width:8px;height:8px;border-radius:50%;background:#5cc994;box-shadow:0 0 10px #5cc99466}
 #tabs{display:flex;align-items:center;gap:7px;min-width:0;flex:1;height:100%;overflow:hidden}
-.tab{height:34px;min-width:115px;max-width:210px;flex:1;display:flex;align-items:center;gap:9px;padding:0 11px;border-radius:18px;background:var(--surface);border:1px solid transparent;color:var(--muted);cursor:pointer;transition:.16s ease}
-.tab:hover{background:var(--surface2);color:var(--text)}.tab.active{background:rgba(255,255,255,.13);border-color:var(--line);color:var(--text);box-shadow:inset 0 1px rgba(255,255,255,.08)}
-.favicon{width:17px;height:17px;display:grid;place-items:center;flex:none;color:var(--accent)}.favicon svg{width:16px;height:16px}
-.tabtitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}
-.close{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:15px;opacity:.0;flex:none}.tab:hover .close,.tab.active .close{opacity:.8}.close:hover{background:var(--surface2);color:var(--text)}
-.iconbtn{width:36px;height:34px;border:0;border-radius:12px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;flex:none;transition:.15s}.iconbtn:hover{background:var(--surface2);color:var(--text)}.iconbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#toolbar{height:71px;display:flex;align-items:center;gap:5px;padding:8px 14px 11px}
-.nav{width:34px;height:36px;border:0;border-radius:11px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}.nav:hover{background:var(--surface2);color:var(--text)}.nav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#addresswrap{height:42px;display:flex;align-items:center;gap:10px;flex:1;max-width:760px;margin:0 auto 0  min(8vw,105px);padding:0 14px;border-radius:24px;background:linear-gradient(110deg,rgba(255,255,255,.105),rgba(255,255,255,.065));border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 24px #0002,inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(24px);transition:.18s}
-#addresswrap:focus-within{border-color:color-mix(in srgb,var(--accent) 65%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 13%,transparent),0 8px 24px #0002}
-#addresswrap svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:1.8;flex:none}
-#address{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:13px 'Segoe UI',Arial;user-select:text}#address::placeholder{color:#9aa5b5}
-#shield{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:18px;background:rgba(80,190,145,.12);color:var(--green);font-size:11px;white-space:nowrap}
-#right{display:flex;align-items:center;gap:3px;margin-left:8px}
-#stats{font-size:11px;color:var(--muted);padding:9px 12px;border:1px solid var(--line);border-radius:18px;white-space:nowrap;background:var(--surface)}
-#menu{position:absolute;z-index:20;right:14px;top:48px;width:244px;padding:9px;border-radius:17px;background:rgba(25,32,44,.97);border:1px solid var(--line);box-shadow:0 18px 50px #0008;backdrop-filter:blur(28px);display:none}
-#menu.open{display:block;animation:pop .14s ease-out}@keyframes pop{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
-.menuhead{font-size:10px;color:var(--muted);letter-spacing:1px;font-weight:700;padding:9px 9px 7px}
-.option{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 9px;border:0;border-radius:9px;background:transparent;color:var(--text);font:12px 'Segoe UI';cursor:pointer;text-align:left}.option:hover{background:var(--surface2)}
-select{background:#252e3b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 7px;font:11px 'Segoe UI';outline:0}
-.swatches{display:flex;gap:9px;padding:7px 9px 11px}.swatch{width:20px;height:20px;border:2px solid transparent;border-radius:50%;cursor:pointer}.swatch.selected{outline:2px solid var(--text);outline-offset:3px}
-@media(max-width:900px){#stats{display:none}#addresswrap{margin-left:12px}.brand{padding:0 9px}.tab{min-width:75px}.tabtitle{font-size:11px}}
-</style></head>
-<body>
+.tab{height:34px;min-width:90px;max-width:220px;flex:1;display:flex;align-items:center;gap:9px;padding:0 11px;border-radius:18px;background:rgba(255,255,255,.055);border:1px solid transparent;color:var(--muted);cursor:pointer;transition:.16s}
+.tab:hover{background:var(--surface2);color:var(--text)}.tab.active{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.15);color:var(--text);box-shadow:inset 0 1px rgba(255,255,255,.09)}
+.favicon{width:17px;height:17px;display:grid;place-items:center;flex:none;color:var(--accent)}.favicon svg{width:16px;height:16px}.tabtitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}
+.close{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:15px;opacity:0;flex:none}.tab:hover .close,.tab.active .close{opacity:.8}.close:hover{background:var(--surface2);color:var(--text)}
+.iconbtn{width:33px;height:32px;border:0;border-radius:11px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;flex:none}.iconbtn:hover{background:var(--surface2);color:var(--text)}.iconbtn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#windowbuttons{display:flex;align-items:center;gap:1px;margin-left:4px;flex:none}.winbtn{width:39px;height:32px;border:0;border-radius:8px;background:transparent;color:#c5ccd6;font:17px 'Segoe UI';cursor:pointer}.winbtn:hover{background:rgba(255,255,255,.10)}.winbtn.closewin:hover{background:#c64250;color:white}
+#toolbar{height:56px;display:flex;align-items:center;gap:4px;padding:6px 12px 8px}
+.nav{width:31px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}.nav:hover{background:var(--surface2);color:var(--text)}.nav svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#addresswrap{height:40px;display:flex;align-items:center;gap:9px;flex:1;max-width:700px;margin:0 auto 0 clamp(10px,7vw,90px);padding:0 13px;border-radius:24px;background:linear-gradient(110deg,rgba(255,255,255,.105),rgba(255,255,255,.055));border:1px solid rgba(255,255,255,.13);box-shadow:0 7px 22px #0002,inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(22px);transition:.18s}
+#addresswrap:focus-within{border-color:color-mix(in srgb,var(--accent) 65%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 13%,transparent),0 7px 22px #0002}
+#addresswrap>svg{width:17px;height:17px;stroke:var(--muted);fill:none;stroke-width:1.8;flex:none}
+#address{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:13px 'Segoe UI';user-select:text}#address::placeholder{color:#9aa5b5}
+#shield{display:flex;align-items:center;gap:5px;padding:6px 10px;border-radius:18px;background:rgba(80,190,145,.13);color:var(--green);font-size:11px;white-space:nowrap}
+#right{display:flex;align-items:center;gap:2px;margin-left:7px}#stats{font-size:11px;color:var(--muted);padding:8px 11px;border:1px solid var(--line);border-radius:18px;white-space:nowrap;background:var(--surface)}
+#menu{position:absolute;z-index:20;right:12px;top:47px;width:244px;padding:9px;border-radius:16px;background:rgba(25,32,44,.98);border:1px solid var(--line);box-shadow:0 18px 50px #0008;backdrop-filter:blur(26px);display:none}#menu.open{display:block}
+.menuhead{font-size:10px;color:var(--muted);letter-spacing:1px;font-weight:700;padding:9px 9px 7px}.option{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 9px;border:0;border-radius:9px;background:transparent;color:var(--text);font:12px 'Segoe UI';cursor:pointer;text-align:left}.option:hover{background:var(--surface2)}
+select{background:#252e3b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 7px;font:11px 'Segoe UI';outline:0}.swatches{display:flex;gap:9px;padding:7px 9px 11px}.swatch{width:19px;height:19px;border:2px solid transparent;border-radius:50%;cursor:pointer}.swatch.selected{outline:2px solid var(--text);outline-offset:3px}
+@media(max-width:950px){#stats{display:none}#addresswrap{margin-left:8px}.brand{padding:0 9px}.tab{min-width:70px}.tabtitle{font-size:11px}.winbtn{width:30px}}
+</style></head><body>
 <div id="top">
- <div class="brand"><span class="brandmark"></span>ACKER</div>
- <div id="tabs"></div>
+ <div class="brand"><span class="brandmark"></span>ACKER</div><div id="tabs"></div>
  <button class="iconbtn" title="New tab (Ctrl+T)" onclick="send('newTab')" style="font-size:22px">＋</button>
+ <div id="windowbuttons"><button class="winbtn" title="Minimize" onclick="send('windowMinimize')">−</button><button class="winbtn" title="Maximize" onclick="send('windowToggleMaximize')">□</button><button class="winbtn closewin" title="Close" onclick="send('windowClose')">×</button></div>
 </div>
 <div id="toolbar">
  <button class="nav" title="Back" onclick="send('back')"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h12"/></svg></button>
  <button class="nav" title="Forward" onclick="send('forward')"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6m6 6H3"/></svg></button>
  <button class="nav" title="Reload" onclick="send('reload')"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></svg></button>
  <button class="nav" title="Home" onclick="send('home')"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></button>
- <div id="addresswrap">
-  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
-  <input id="address" spellcheck="false" autocomplete="off" placeholder="Search, type URL, or command… (Ctrl+K)" />
-  <span id="shield"><svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg> SHIELD</span>
- </div>
- <div id="right">
-  <button class="iconbtn" title="Privacy protection" onclick="alert('Acker starter filter is active. This is an early denylist, not a complete tracking protection engine.')"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></button>
-  <button class="iconbtn" title="Settings and themes" onclick="toggleMenu()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4L7.1 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2z"/></svg></button>
-  <div id="stats">0 requests blocked</div>
- </div>
+ <div id="addresswrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="address" spellcheck="false" autocomplete="off" placeholder="Search, type URL, or command… (Ctrl+K)"/>
+ <span id="shield"><svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>Shield Active</span></div>
+ <div id="right"><button class="iconbtn" title="Reload" onclick="send('reload')"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></svg></button>
+ <button class="iconbtn" title="Extensions" onclick="toggleMenu()"><svg viewBox="0 0 24 24"><path d="M8 3h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v3h-5a2 2 0 1 1-4 0H6v-5a2 2 0 1 1 0-4h2z"/></svg></button>
+ <button class="iconbtn" title="Settings and menu" onclick="toggleMenu()" style="font-size:20px">⋮</button><div id="stats">0 requests blocked</div></div>
 </div>
-<div id="menu">
- <div class="menuhead">APPEARANCE</div>
+<div id="menu"><div class="menuhead">APPEARANCE</div>
  <div class="option"><span>Color theme</span><select id="theme" onchange="send('theme',this.value)"><option value="midnight">Midnight</option><option value="graphite">Graphite</option><option value="amoled">AMOLED</option><option value="light">Light</option></select></div>
  <div class="option"><span>Accent color</span><span style="color:var(--muted)">Choose below</span></div>
- <div class="swatches">
-  <button class="swatch" style="background:#a99bff" data-accent="violet" title="Violet" onclick="accent('violet')"></button>
-  <button class="swatch" style="background:#8bbaff" data-accent="blue" title="Blue" onclick="accent('blue')"></button>
-  <button class="swatch" style="background:#67d9c7" data-accent="teal" title="Teal" onclick="accent('teal')"></button>
-  <button class="swatch" style="background:#f09ab8" data-accent="rose" title="Rose" onclick="accent('rose')"></button>
-  <button class="swatch" style="background:#e9be78" data-accent="amber" title="Amber" onclick="accent('amber')"></button>
-  <button class="swatch" style="background:#91d7a7" data-accent="green" title="Green" onclick="accent('green')"></button>
- </div>
- <div class="menuhead">BROWSER</div>
- <button class="option" onclick="send('newTab');toggleMenu()">New tab <span>Ctrl + T</span></button>
- <button class="option" onclick="send('home');toggleMenu()">Home page</button>
+ <div class="swatches"><button class="swatch" style="background:#a99bff" data-accent="violet" onclick="accent('violet')"></button><button class="swatch" style="background:#8bbaff" data-accent="blue" onclick="accent('blue')"></button><button class="swatch" style="background:#67d9c7" data-accent="teal" onclick="accent('teal')"></button><button class="swatch" style="background:#f09ab8" data-accent="rose" onclick="accent('rose')"></button><button class="swatch" style="background:#e9be78" data-accent="amber" onclick="accent('amber')"></button><button class="swatch" style="background:#91d7a7" data-accent="green" onclick="accent('green')"></button></div>
+ <div class="menuhead">BROWSER</div><button class="option" onclick="send('newTab');toggleMenu()">New tab <span>Ctrl + T</span></button><button class="option" onclick="send('home');toggleMenu()">Home page</button>
 </div>
 <script>
-const $=id=>document.getElementById(id);
-function send(type,value){if(window.chrome&&chrome.webview)chrome.webview.postMessage({type,value});}
-$('address').addEventListener('keydown',e=>{if(e.key==='Enter'){send('navigate',$('address').value);$('address').blur();}});
-function toggleMenu(){$('menu').classList.toggle('open')}
-document.addEventListener('click',e=>{if(!$('menu').contains(e.target)&&!e.target.closest('[title="Settings and themes"]'))$('menu').classList.remove('open')});
-function accent(name){send('accent',name)}
-const colors={violet:'#a99bff',blue:'#8bbaff',teal:'#67d9c7',rose:'#f09ab8',amber:'#e9be78',green:'#91d7a7'};
+const $=id=>document.getElementById(id);function send(type,value){if(window.chrome&&chrome.webview)chrome.webview.postMessage({type,value})}
+$('address').addEventListener('keydown',e=>{if(e.key==='Enter'){send('navigate',$('address').value);$('address').blur()}});
+function toggleMenu(){$('menu').classList.toggle('open')}document.addEventListener('click',e=>{if(!$('menu').contains(e.target)&&!e.target.closest('[title="Settings and menu"]')&&!e.target.closest('[title="Extensions"]'))$('menu').classList.remove('open')});
+function accent(name){send('accent',name)}const colors={violet:'#a99bff',blue:'#8bbaff',teal:'#67d9c7',rose:'#f09ab8',amber:'#e9be78',green:'#91d7a7'};
 window.ackerReceive=data=>{
- if(data.type==='theme'){
-  $('theme').value=data.theme;
-  document.documentElement.style.setProperty('--accent',colors[data.accent]||colors.violet);
-  document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('selected',x.dataset.accent===data.accent));
-  const light=data.theme==='light';
-  const amoled=data.theme==='amoled';
-  const graphite=data.theme==='graphite';
-  const root=document.documentElement;
-  root.style.setProperty('--bg',light?'#edf1f6':amoled?'#050608':graphite?'#17191f':'#10151e');
-  root.style.setProperty('--panel',light?'rgba(255,255,255,.94)':graphite?'rgba(32,35,43,.94)':'rgba(25,33,45,.91)');
-  root.style.setProperty('--surface',light?'rgba(20,30,45,.06)':'rgba(255,255,255,.065)');
-  root.style.setProperty('--surface2',light?'rgba(20,30,45,.11)':'rgba(255,255,255,.105)');
-  root.style.setProperty('--line',light?'rgba(20,30,45,.13)':'rgba(255,255,255,.105)');
-  root.style.setProperty('--text',light?'#1b2430':'#edf1f7');
-  root.style.setProperty('--muted',light?'#667386':'#929eae');
-  document.body.style.background=light?'linear-gradient(115deg,#dfe6f4,#edf1f6 55%,#dcece8)':'linear-gradient(115deg,rgba(80,66,125,.10),transparent 35%,rgba(34,111,104,.09),var(--bg))';
- }
- if(data.type==='state'){
-  $('tabs').innerHTML='';
-  (data.tabs||[]).forEach(t=>{
-   const el=document.createElement('div');el.className='tab'+(t.id===data.active?' active':'');
-   const icon=document.createElement('span');icon.className='favicon';icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
-   const title=document.createElement('span');title.className='tabtitle';title.textContent=t.title||'New tab';
-   const close=document.createElement('span');close.className='close';close.textContent='×';close.title='Close tab';
-   close.onclick=e=>{e.stopPropagation();send('closeTab',t.id)};
-   el.append(icon,title,close);el.onclick=()=>send('selectTab',t.id);$('tabs').append(el);
-  });
-  $('address').value=data.address&&data.address!=='about:blank'?data.address:'';
-  $('stats').textContent=(data.blocked||0).toLocaleString()+' requests blocked';
- }
+ if(data.type==='theme'){ $('theme').value=data.theme;document.documentElement.style.setProperty('--accent',colors[data.accent]||colors.violet);
+ document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('selected',x.dataset.accent===data.accent));
+ const light=data.theme==='light',amoled=data.theme==='amoled',graphite=data.theme==='graphite',r=document.documentElement;
+ r.style.setProperty('--bg',light?'#edf1f6':amoled?'#050608':graphite?'#17191f':'#111923');r.style.setProperty('--surface',light?'rgba(20,30,45,.06)':'rgba(255,255,255,.055)');r.style.setProperty('--surface2',light?'rgba(20,30,45,.11)':'rgba(255,255,255,.105)');r.style.setProperty('--line',light?'rgba(20,30,45,.13)':'rgba(255,255,255,.105)');r.style.setProperty('--text',light?'#1b2430':'#e8edf5');r.style.setProperty('--muted',light?'#667386':'#8995a5');
+ document.body.style.background=light?'linear-gradient(115deg,#dfe6f4,#edf1f6 55%,#dcece8)':'linear-gradient(112deg,rgba(74,61,116,.17),transparent 38%,rgba(25,103,96,.12),var(--bg))';}
+ if(data.type==='state'){$('tabs').innerHTML='';(data.tabs||[]).forEach(t=>{const el=document.createElement('div');el.className='tab'+(t.id===data.active?' active':'');const icon=document.createElement('span');icon.className='favicon';icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';const title=document.createElement('span');title.className='tabtitle';title.textContent=t.title||'New tab';const close=document.createElement('span');close.className='close';close.textContent='×';close.onclick=e=>{e.stopPropagation();send('closeTab',t.id)};el.append(icon,title,close);el.onclick=()=>send('selectTab',t.id);$('tabs').append(el)});$('address').value=data.address&&data.address!=='about:blank'?data.address:'';$('stats').textContent=(data.blocked||0).toLocaleString()+' Ads Blocked';}
 };
+document.getElementById('top').addEventListener('dblclick',e=>{if(!e.target.closest('button,.tab'))send('windowToggleMaximize')});
 </script></body></html>
 """;
 }
