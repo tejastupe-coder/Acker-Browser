@@ -43,10 +43,20 @@ public partial class MainWindow : Window
             ChromeView.CoreWebView2.Settings.AreDevToolsEnabled = false;
             ChromeView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             ChromeView.CoreWebView2.WebMessageReceived += Shell_WebMessageReceived;
+            var shellLoaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnShellNavigationCompleted(object? s, CoreWebView2NavigationCompletedEventArgs args)
+            {
+                ChromeView.CoreWebView2.NavigationCompleted -= OnShellNavigationCompleted;
+                if (args.IsSuccess) shellLoaded.TrySetResult(true);
+                else shellLoaded.TrySetException(new InvalidOperationException($"Browser toolbar failed to load: {args.WebErrorStatus}"));
+            }
+            ChromeView.CoreWebView2.NavigationCompleted += OnShellNavigationCompleted;
             ChromeView.NavigateToString(ShellHtml);
+            await shellLoaded.Task.WaitAsync(TimeSpan.FromSeconds(20));
             _shellReady = true;
-            await CreateTabAsync();
             SendTheme();
+            await CreateTabAsync();
+            SendState();
         }
         catch (Exception ex)
         {
@@ -99,8 +109,11 @@ public partial class MainWindow : Window
             core.WebResourceRequested += (_, args) => _adBlocker.HandleRequest(core, args);
             core.NavigationStarting += (_, args) =>
             {
+                // NavigateToString uses about:blank internally for Acker's own new-tab page.
+                // Permit that internal document, while keeping external top-level navigation HTTP(S)-only.
                 if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) ||
-                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps &&
+                     !uri.AbsoluteUri.StartsWith("about:blank", StringComparison.OrdinalIgnoreCase)))
                 {
                     args.Cancel = true;
                     return;
@@ -256,9 +269,10 @@ public partial class MainWindow : Window
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acker</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 18% 5%,#37305c55,transparent 42%),radial-gradient(ellipse at 90% 95%,#12514b55,transparent 42%),#10151e;color:#f3f5fa;font:15px 'Segoe UI',Arial}
-main{text-align:center;margin-top:-4vh}.logo{width:92px;height:92px;border-radius:28px;border:1px solid #ffffff22;background:linear-gradient(145deg,#ffffff19,#ffffff05);box-shadow:0 20px 65px #0005,inset 0 1px #ffffff20;display:grid;place-items:center;margin:auto;color:#a99bff;font-size:58px;font-weight:200}
-h1{font-size:38px;font-weight:300;letter-spacing:-1.5px;margin:22px 0 6px}p{color:#9aa8b8;font-size:14px}.tip{display:inline-block;margin-top:28px;padding:12px 18px;border:1px solid #ffffff19;border-radius:30px;background:#ffffff0b;color:#aab4c3;font-size:12px;backdrop-filter:blur(20px)}
-</style></head><body><main><div class="logo">A</div><h1>Acker</h1><p>A quieter place for the web.</p><div class="tip">Press Ctrl + L to search or enter a website</div></main></body></html>
+main{text-align:center;margin-top:-4vh}.logo{width:104px;height:104px;border-radius:31px;border:1px solid #ffffff24;background:linear-gradient(145deg,#ffffff1b,#ffffff05);box-shadow:0 22px 70px #0006,inset 0 1px #ffffff25;display:grid;place-items:center;margin:auto;backdrop-filter:blur(22px)}
+.logo svg{width:76px;height:76px;filter:drop-shadow(0 8px 18px #a99bff44)}
+h1{font-size:40px;font-weight:350;letter-spacing:-1.7px;margin:23px 0 7px}p{color:#9aa8b8;font-size:14px;letter-spacing:.15px}.tip{display:inline-flex;align-items:center;gap:9px;margin-top:30px;padding:12px 19px;border:1px solid #ffffff1b;border-radius:30px;background:#ffffff0b;color:#aab4c3;font-size:12px;backdrop-filter:blur(20px)}.key{padding:3px 7px;border-radius:6px;background:#ffffff12;border:1px solid #ffffff18;color:#d8deea}
+</style></head><body><main><div class="logo"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="a" x1="18" y1="82" x2="72" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#67D9C7"/><stop offset=".52" stop-color="#8BBaff"/><stop offset="1" stop-color="#B8A6FF"/></linearGradient><linearGradient id="b" x1="47" y1="58" x2="87" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#8BBAFF"/><stop offset="1" stop-color="#C4A4FF"/></linearGradient></defs><path d="M13 82 48 14 58 33 32 82H13Z" fill="url(#a)"/><path d="m51 54 17-9 21 37H67L51 54Z" fill="url(#b)"/><path d="m43 67 35-20-9 14-26 6Z" fill="#D8E0FF" fill-opacity=".8"/></svg></div><h1>Acker</h1><p>A quieter place for the web.</p><div class="tip"><span class="key">Ctrl</span> + <span class="key">L</span> <span>to search or enter a website</span></div></main></body></html>
 """;
 
     private const string ShellHtml = """
