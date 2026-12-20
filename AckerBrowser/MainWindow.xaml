@@ -22,7 +22,7 @@
                     <TextBlock Text="  /  PRIVATE BY DESIGN" FontSize="9" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,2,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="PrivacyStatus" Text="● PROTECTION ON" Foreground="#91D7B0" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <TextBlock x:Name="PrivacyStatus" Text="● BASIC FILTER ACTIVE" Foreground="#91D7B0" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0"/>
                     <Button Content="Settings" Padding="12,5" Click="Settings_Click"/>
                 </StackPanel>
             </Grid>
@@ -43,7 +43,7 @@
                     <TextBox x:Name="AddressBox" Grid.Column="1" Background="Transparent" BorderThickness="0"
                              Foreground="{StaticResource TextBrush}" CaretBrush="White" FontSize="13"
                              VerticalContentAlignment="Center" KeyDown="AddressBox_KeyDown" ToolTip="Search or enter a website address"/>
-                    <TextBlock Grid.Column="2" Text="HTTPS" Foreground="#91D7B0" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="SEARCH / URL" Foreground="{StaticResource MutedBrush}" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
             <Button Grid.Column="5" Content="Shield" Margin="10,0,6,0" Click="Protection_Click"/>
