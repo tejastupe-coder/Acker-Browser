@@ -13,6 +13,7 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AckerBrowser", "User Data");
     private readonly AdBlockService _adBlocker = new();
+    private CoreWebView2Environment? _environment;
 
     public MainWindow()
     {
@@ -30,8 +31,8 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(_userDataFolder);
-            var environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
-            await view.EnsureCoreWebView2Async(environment);
+            _environment ??= await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
+            await view.EnsureCoreWebView2Async(_environment);
 
             var core = view.CoreWebView2;
             core.Settings.IsPasswordAutosaveEnabled = false;
