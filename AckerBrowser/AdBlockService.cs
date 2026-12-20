@@ -4,24 +4,13 @@ namespace AckerBrowser;
 
 public sealed class AdBlockService
 {
-    // Starter denylist. A production release must use maintained filter lists,
-    // update them securely, and provide transparent per-site controls.
+    // Starter denylist only. This is not yet a complete ad-blocking engine.
     private static readonly string[] BlockedHosts =
     [
-        "doubleclick.net",
-        "googlesyndication.com",
-        "googleadservices.com",
-        "adservice.google.com",
-        "adnxs.com",
-        "adsrvr.org",
-        " تبلیغات.ir",
-        "scorecardresearch.com",
-        "adform.net",
-        " taboola.com",
-        "outbrain.com",
-        "criteo.com",
-        "amazon-adsystem.com",
-        "googletagmanager.com"
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+        "adservice.google.com", "adnxs.com", "adsrvr.org", "scorecardresearch.com",
+        "adform.net", "taboola.com", "outbrain.com", "criteo.com",
+        "amazon-adsystem.com", "googletagmanager.com"
     ];
 
     private long _blockedCount;
@@ -31,14 +20,12 @@ public sealed class AdBlockService
     {
         if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri)) return;
         var host = uri.Host;
-
         if (!BlockedHosts.Any(domain =>
-                host.Equals(domain.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                host.EndsWith("." + domain.Trim(), StringComparison.OrdinalIgnoreCase)))
+                host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
+                host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)))
             return;
 
         Interlocked.Increment(ref _blockedCount);
-        e.Response = core.Environment.CreateWebResourceResponse(
-            null, 204, "Blocked by Acker", "Content-Type: text/plain");
+        e.Response = core.Environment.CreateWebResourceResponse(null, 204, "Blocked by Acker", "Content-Type: text/plain");
     }
 }
