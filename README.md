@@ -8,12 +8,15 @@ Acker is an experimental Windows desktop browser focused on privacy, a polished 
 
 - C# / WPF desktop application for Windows.
 - Microsoft Edge WebView2 runtime for Chromium-based page rendering.
+- Custom HTML/CSS/JavaScript browser chrome hosted in WebView2, with SVG controls and glass-inspired styling.
 - Multiple tabs with independent WebView2 controls.
-- Dark graphite interface and address/search bar.
+- Midnight, Graphite, AMOLED, and Light themes.
+- Six accent colors, saved locally between sessions.
+- Address/search bar, back/forward/reload/home controls, tab close and keyboard shortcuts.
 - HTTPS navigation and rejection of non-HTTP(S) top-level navigation.
 - Password autosave and general autofill disabled by default.
 - Starter request-blocking service.
-- Browser profile stored locally in the current Windows user profile.
+- Browser profile and preferences stored locally in the current Windows user profile.
 
 ## Requirements
 
@@ -24,8 +27,8 @@ Acker is an experimental Windows desktop browser focused on privacy, a polished 
 ## Run locally
 
 1. Install the .NET 8 SDK and WebView2 Runtime.
-2. Clone this repository.
-3. Open `AckerBrowser/AckerBrowser.csproj` in Visual Studio 2022, or run:
+2. Clone or download this repository.
+3. Open PowerShell in the extracted repository folder and run:
 
 ```powershell
 dotnet restore .\AckerBrowser\AckerBrowser.csproj
@@ -49,11 +52,10 @@ Acker currently does not implement all of these protections. Do not enter sensit
 
 ## Roadmap
 
-1. **Foundation:** stable multi-tab shell, navigation, profile lifecycle, and automated Windows builds.
+1. **Experience:** settings, bookmarks, downloads, history, vertical tabs, shortcuts, and polished new-tab page.
 2. **Privacy:** mature content filtering, tracker controls, cookie/site permissions, private sessions, and clear privacy indicators.
 3. **Security:** safe downloads, protocol handling, secure defaults, dependency/update checks, and threat-model review.
-4. **Experience:** customizable themes, layouts, vertical tabs, shortcuts, settings, and polished new-tab page.
-5. **Performance:** startup and navigation benchmarks, memory profiling, background-tab suspension, and regression tests.
+4. **Performance:** startup and navigation benchmarks, memory profiling, background-tab suspension, and regression tests.
 
 ## Design principles
 
