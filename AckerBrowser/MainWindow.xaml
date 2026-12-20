@@ -8,19 +8,12 @@
         WindowStartupLocation="CenterScreen">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
-            <RowDefinition Height="58" />
-            <RowDefinition Height="42" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="24" />
+            <RowDefinition Height="48" /><RowDefinition Height="58" /><RowDefinition Height="42" />
+            <RowDefinition Height="*" /><RowDefinition Height="24" />
         </Grid.RowDefinitions>
-
         <Border Grid.Row="0" Background="#151820" BorderBrush="#272B35" BorderThickness="0,0,0,1">
             <Grid Margin="18,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Width="23" Height="23" CornerRadius="7" Background="{StaticResource AccentBrush}" Margin="0,0,10,0">
                         <TextBlock Text="A" Foreground="#10131B" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -34,16 +27,10 @@
                 </StackPanel>
             </Grid>
         </Border>
-
         <Grid Grid.Row="1" Margin="16,8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Button Grid.Column="0" Content="←" Width="38" Margin="0,0,6,0" Click="Back_Click"/>
             <Button Grid.Column="1" Content="→" Width="38" Margin="0,0,6,0" Click="Forward_Click"/>
@@ -51,33 +38,23 @@
             <Button Grid.Column="3" Content="⌂" Width="38" Margin="0,0,10,0" Click="Home_Click"/>
             <Border Grid.Column="4" Background="#20242D" CornerRadius="12" BorderBrush="#343A48" BorderThickness="1" Padding="13,0">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock Text="⌕" FontSize="19" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
                     <TextBox x:Name="AddressBox" Grid.Column="1" Background="Transparent" BorderThickness="0"
                              Foreground="{StaticResource TextBrush}" CaretBrush="White" FontSize="13"
-                             VerticalContentAlignment="Center" KeyDown="AddressBox_KeyDown"
-                             ToolTip="Search or enter a website address"/>
+                             VerticalContentAlignment="Center" KeyDown="AddressBox_KeyDown" ToolTip="Search or enter a website address"/>
                     <TextBlock Grid.Column="2" Text="HTTPS" Foreground="#91D7B0" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
             <Button Grid.Column="5" Content="Shield" Margin="10,0,6,0" Click="Protection_Click"/>
             <Button Grid.Column="6" Content="＋" Width="40" Click="NewTab_Click"/>
         </Grid>
-
         <Border Grid.Row="2" Background="#151820" BorderBrush="#272B35" BorderThickness="0,0,0,1">
-            <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0"
-                        SelectionChanged="Tabs_SelectionChanged"
-                        ItemContainerStyle="{StaticResource {x:Type TabItem}}">
+            <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0" SelectionChanged="Tabs_SelectionChanged">
                 <TabControl.Resources>
                     <Style TargetType="TabItem">
-                        <Setter Property="Foreground" Value="#C8CDDA"/>
-                        <Setter Property="Background" Value="#20242D"/>
-                        <Setter Property="Padding" Value="15,7"/>
-                        <Setter Property="Margin" Value="5,4,0,4"/>
+                        <Setter Property="Foreground" Value="#C8CDDA"/><Setter Property="Background" Value="#20242D"/>
+                        <Setter Property="Padding" Value="15,7"/><Setter Property="Margin" Value="5,4,0,4"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="TabItem">
@@ -86,12 +63,9 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="TabBorder" Property="Background" Value="#343A49"/>
-                                            <Setter Property="Foreground" Value="White"/>
+                                            <Setter TargetName="TabBorder" Property="Background" Value="#343A49"/><Setter Property="Foreground" Value="White"/>
                                         </Trigger>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="TabBorder" Property="Background" Value="#2B303B"/>
-                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabBorder" Property="Background" Value="#2B303B"/></Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Setter.Value>
@@ -100,9 +74,7 @@
                 </TabControl.Resources>
             </TabControl>
         </Border>
-
         <Grid Grid.Row="3" x:Name="BrowserHost" Background="#111318"/>
-
         <Border Grid.Row="4" Background="#151820" BorderBrush="#272B35" BorderThickness="0,1,0,0">
             <DockPanel Margin="16,0">
                 <TextBlock Text="Acker Browser • Your browsing stays yours" Foreground="#777F90" FontSize="10" VerticalAlignment="Center"/>
