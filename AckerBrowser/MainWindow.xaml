@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="Acker Browser" Height="850" Width="1440" MinHeight="560" MinWidth="900"
-        Background="#10151E" WindowStartupLocation="CenterScreen">
-    <Grid ClipToBounds="True">
+        WindowStyle="None" ResizeMode="CanResize" Background="#10151E" WindowStartupLocation="CenterScreen">
+    <Grid ClipToBounds="True" Background="#10151E">
         <Grid.RowDefinitions>
-            <RowDefinition Height="126"/>
+            <RowDefinition Height="110"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <wv2:WebView2 x:Name="ChromeView" Grid.Row="0" DefaultBackgroundColor="Transparent"/>
