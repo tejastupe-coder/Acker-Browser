@@ -19,12 +19,33 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Loaded += async (_, _) => await CreateTabAsync("acker://home");
+        PreviewKeyDown += (_, e) =>
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == Key.L)
+            {
+                AddressBox.Focus();
+                AddressBox.SelectAll();
+                e.Handled = true;
+            }
+            else if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == Key.T)
+            {
+                _ = CreateTabAsync("acker://home");
+                e.Handled = true;
+            }
+        };
     }
 
     private async Task CreateTabAsync(string address)
     {
-        var view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(17, 19, 24) };
-        var tab = new TabItem { Header = "New tab", Tag = view };
+        var view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(16, 21, 30) };
+        var title = new TextBlock { Text = "Home", VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+        var close = new Button { Content = "×", FontSize = 15, Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(8, 0, -4, 0), Tag = null };
+        var header = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        header.Children.Add(title);
+        header.Children.Add(close);
+        var tab = new TabItem { Header = header, Tag = view };
+        close.Tag = tab;
+        close.Click += CloseTab_Click;
         Tabs.Items.Add(tab);
         Tabs.SelectedItem = tab;
 
@@ -53,12 +74,12 @@ public partial class MainWindow : Window
                     e.Cancel = true;
                     return;
                 }
-                Dispatcher.Invoke(() => AddressBox.Text = e.Uri);
+                Dispatcher.Invoke(() => { if (Tabs.SelectedItem == tab) AddressBox.Text = e.Uri; });
             };
             core.NavigationCompleted += (_, _) => Dispatcher.Invoke(UpdateNavigationState);
             core.DocumentTitleChanged += (_, _) => Dispatcher.Invoke(() =>
             {
-                tab.Header = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "New tab" : TrimTitle(core.DocumentTitle);
+                title.Text = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "New tab" : TrimTitle(core.DocumentTitle);
             });
 
             if (address == "acker://home")
@@ -68,9 +89,18 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            tab.Header = "Startup error";
+            title.Text = "Startup error";
             view.NavigateToString(ErrorPage("Acker couldn't initialize the browser engine.", ex.Message));
         }
+    }
+
+    private void CloseTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: TabItem tab }) return;
+        var view = tab.Tag as WebView2;
+        Tabs.Items.Remove(tab);
+        view?.Dispose();
+        if (Tabs.Items.Count == 0) _ = CreateTabAsync("acker://home");
     }
 
     private static string TrimTitle(string title) => title.Length > 22 ? title[..22] + "…" : title;
@@ -94,7 +124,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        view.CoreWebView2?.Navigate("https://www.google.com/search?q=" + Uri.EscapeDataString(value));
+        view.CoreWebView2?.Navigate("https://duckduckgo.com/?q=" + Uri.EscapeDataString(value));
     }
 
     private WebView2? ActiveView => (Tabs.SelectedItem as TabItem)?.Tag as WebView2;
@@ -121,17 +151,13 @@ public partial class MainWindow : Window
             BrowserHost.Children.Add(view);
             AddressBox.Text = view.CoreWebView2?.Source ?? "";
         }
-        else
-        {
-            AddressBox.Text = "";
-        }
+        else AddressBox.Text = "";
     }
 
     private void UpdateNavigationState()
     {
-        if (ActiveView?.CoreWebView2 is { } core)
-            AddressBox.Text = core.Source;
-        BlockCountText.Text = $"Requests blocked: {_adBlocker.BlockedCount}";
+        if (ActiveView?.CoreWebView2 is { } core) AddressBox.Text = core.Source;
+        BlockCountText.Text = $"{_adBlocker.BlockedCount:N0} requests blocked";
     }
 
     private void Protection_Click(object sender, RoutedEventArgs e)
@@ -143,20 +169,19 @@ public partial class MainWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(
-            "Acker Browser settings are being built.\n\nCurrent defaults:\n• Password saving: off\n• Autofill: off\n• Built-in request filtering: on\n• Browser data: stored locally on this PC",
-            "Acker Settings", MessageBoxButton.OK, MessageBoxImage.Information);
+        var settings = new SettingsWindow { Owner = this };
+        settings.ShowDialog();
     }
 
     private const string HomePage = """
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Acker</title><style>
-*{box-sizing:border-box}body{margin:0;background:#111318;color:#f2f4fa;font:15px Segoe UI,Arial;min-height:100vh;display:grid;place-items:center}
-main{width:min(680px,90vw);margin-top:-7vh}.mark{width:54px;height:54px;border-radius:17px;background:#8b9dff;color:#111522;display:grid;place-items:center;font-size:32px;font-weight:800;box-shadow:0 12px 45px #8b9dff30}
-h1{font-size:42px;letter-spacing:-2px;margin:20px 0 5px}p{color:#9299aa;margin:0 0 30px}.hint{font-size:12px;color:#727b8e;margin-top:18px}
-</style></head><body><main><div class="mark">A</div><h1>Browse without the noise.</h1><p>A quieter, more private place for the web.</p><div class="hint">Enter a website or search in the address bar above.</div></main></body></html>
+*{box-sizing:border-box}body{margin:0;background:#10151e;color:#f2f5f9;font:15px Segoe UI,Arial;min-height:100vh;display:grid;place-items:center}
+main{width:min(680px,90vw);margin-top:-7vh;text-align:center}.mark{width:74px;height:74px;border-radius:24px;background:#26313e;color:#a7b5ff;display:grid;place-items:center;font-size:48px;font-weight:300;margin:auto;box-shadow:0 12px 45px #8b9dff20}
+h1{font-size:39px;font-weight:300;letter-spacing:-1.5px;margin:22px 0 5px}p{color:#9aa8b8;margin:0 0 30px}.hint{font-size:12px;color:#8995a5;margin-top:18px}
+</style></head><body><main><div class="mark">A</div><h1>A quieter place for the web.</h1><p>Search, discover, and browse with less noise.</p><div class="hint">Press Ctrl + L to search or enter a website address.</div></main></body></html>
 """;
 
     private static string ErrorPage(string title, string detail) =>
-        $"<html><body style='background:#111318;color:#f2f4fa;font:16px Segoe UI;padding:50px'><h2>{System.Net.WebUtility.HtmlEncode(title)}</h2><p style='color:#9299aa'>{System.Net.WebUtility.HtmlEncode(detail)}</p></body></html>";
+        $"<html><body style='background:#10151e;color:#f2f5f9;font:16px Segoe UI;padding:50px'><h2>{System.Net.WebUtility.HtmlEncode(title)}</h2><p style='color:#9aa8b8'>{System.Net.WebUtility.HtmlEncode(detail)}</p></body></html>";
 }
