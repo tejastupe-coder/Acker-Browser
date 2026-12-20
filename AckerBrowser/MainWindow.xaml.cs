@@ -296,7 +296,7 @@ kbd{font:11px 'Segoe UI';padding:3px 7px;margin:0 3px;border-radius:6px;backgrou
   </svg></div>
   <div class="hint">Press <kbd>Ctrl+K</kbd> to browse the web</div>
  </div>
- <div class="status">Acker Shield Engine Active&nbsp; • &nbsp;Memory: WebView2&nbsp; • &nbsp;Built for Windows</div>
+ <div class="status">Acker request filter active&nbsp; • &nbsp;WebView2 engine&nbsp; • &nbsp;Local profile</div>
  <svg class="spark" viewBox="0 0 64 64" fill="none"><path d="M32 2C37 19 45 27 62 32 45 37 37 45 32 62 27 45 19 37 2 32 19 27 27 19 32 2Z" fill="#B9C8CC"/></svg>
 </main></body></html>
 """;
@@ -363,9 +363,9 @@ window.ackerReceive=data=>{
  const light=data.theme==='light',amoled=data.theme==='amoled',graphite=data.theme==='graphite',r=document.documentElement;
  r.style.setProperty('--bg',light?'#edf1f6':amoled?'#050608':graphite?'#17191f':'#111923');r.style.setProperty('--surface',light?'rgba(20,30,45,.06)':'rgba(255,255,255,.055)');r.style.setProperty('--surface2',light?'rgba(20,30,45,.11)':'rgba(255,255,255,.105)');r.style.setProperty('--line',light?'rgba(20,30,45,.13)':'rgba(255,255,255,.105)');r.style.setProperty('--text',light?'#1b2430':'#e8edf5');r.style.setProperty('--muted',light?'#667386':'#8995a5');
  document.body.style.background=light?'linear-gradient(115deg,#dfe6f4,#edf1f6 55%,#dcece8)':'linear-gradient(112deg,rgba(74,61,116,.17),transparent 38%,rgba(25,103,96,.12),var(--bg))';}
- if(data.type==='state'){$('tabs').innerHTML='';(data.tabs||[]).forEach(t=>{const el=document.createElement('div');el.className='tab'+(t.id===data.active?' active':'');const icon=document.createElement('span');icon.className='favicon';icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';const title=document.createElement('span');title.className='tabtitle';title.textContent=t.title||'New tab';const close=document.createElement('span');close.className='close';close.textContent='×';close.onclick=e=>{e.stopPropagation();send('closeTab',t.id)};el.append(icon,title,close);el.onclick=()=>send('selectTab',t.id);$('tabs').append(el)});$('address').value=data.address&&data.address!=='about:blank'?data.address:'';$('stats').textContent=(data.blocked||0).toLocaleString()+' Ads Blocked';}
+ if(data.type==='state'){$('tabs').innerHTML='';(data.tabs||[]).forEach(t=>{const el=document.createElement('div');el.className='tab'+(t.id===data.active?' active':'');const icon=document.createElement('span');icon.className='favicon';icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';const title=document.createElement('span');title.className='tabtitle';title.textContent=t.title||'New tab';const close=document.createElement('span');close.className='close';close.textContent='×';close.onclick=e=>{e.stopPropagation();send('closeTab',t.id)};el.append(icon,title,close);el.onclick=()=>send('selectTab',t.id);$('tabs').append(el)});$('address').value=data.address&&data.address!=='about:blank'?data.address:'';$('stats').textContent=(data.blocked||0).toLocaleString()+' Requests Blocked';}
 };
-document.getElementById('top').addEventListener('dblclick',e=>{if(!e.target.closest('button,.tab'))send('windowToggleMaximize')});
+document.getElementById('top').addEventListener('dblclick',e=>{if(!e.target.closest('button,.tab'))send('windowToggleMaximize')});\ndocument.getElementById('top').addEventListener('mousedown',e=>{if(e.button===0&&!e.target.closest('button,.tab'))send('windowDrag')});
 </script></body></html>
 """;
 }
