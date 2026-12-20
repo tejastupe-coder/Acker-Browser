@@ -4,8 +4,9 @@ namespace AckerBrowser;
 
 public partial class App : Application
 {
-    public App()
+    protected override void OnStartup(StartupEventArgs e)
     {
         ThemeManager.LoadAndApply(this);
+        base.OnStartup(e);
     }
 }
