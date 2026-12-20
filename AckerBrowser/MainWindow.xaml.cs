@@ -266,13 +266,38 @@ public partial class MainWindow : Window
     }
 
     private const string HomeHtml = """
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acker</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acker</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 18% 5%,#37305c55,transparent 42%),radial-gradient(ellipse at 90% 95%,#12514b55,transparent 42%),#10151e;color:#f3f5fa;font:15px 'Segoe UI',Arial}
-main{text-align:center;margin-top:-4vh}.logo{width:104px;height:104px;border-radius:31px;border:1px solid #ffffff24;background:linear-gradient(145deg,#ffffff1b,#ffffff05);box-shadow:0 22px 70px #0006,inset 0 1px #ffffff25;display:grid;place-items:center;margin:auto;backdrop-filter:blur(22px)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 18% 5%,#37305c66,transparent 42%),radial-gradient(ellipse at 90% 95%,#12514b55,transparent 42%),#10151e;color:#f3f5fa;font:15px 'Segoe UI',Arial}
+main{text-align:center;width:min(620px,90vw);padding:50px 0 70px}.logo{width:104px;height:104px;border-radius:31px;border:1px solid #ffffff24;background:linear-gradient(145deg,#ffffff1b,#ffffff05);box-shadow:0 22px 70px #0006,inset 0 1px #ffffff25;display:grid;place-items:center;margin:auto;backdrop-filter:blur(22px)}
 .logo svg{width:76px;height:76px;filter:drop-shadow(0 8px 18px #a99bff44)}
-h1{font-size:40px;font-weight:350;letter-spacing:-1.7px;margin:23px 0 7px}p{color:#9aa8b8;font-size:14px;letter-spacing:.15px}.tip{display:inline-flex;align-items:center;gap:9px;margin-top:30px;padding:12px 19px;border:1px solid #ffffff1b;border-radius:30px;background:#ffffff0b;color:#aab4c3;font-size:12px;backdrop-filter:blur(20px)}.key{padding:3px 7px;border-radius:6px;background:#ffffff12;border:1px solid #ffffff18;color:#d8deea}
-</style></head><body><main><div class="logo"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="a" x1="18" y1="82" x2="72" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#67D9C7"/><stop offset=".52" stop-color="#8BBaff"/><stop offset="1" stop-color="#B8A6FF"/></linearGradient><linearGradient id="b" x1="47" y1="58" x2="87" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#8BBAFF"/><stop offset="1" stop-color="#C4A4FF"/></linearGradient></defs><path d="M13 82 48 14 58 33 32 82H13Z" fill="url(#a)"/><path d="m51 54 17-9 21 37H67L51 54Z" fill="url(#b)"/><path d="m43 67 35-20-9 14-26 6Z" fill="#D8E0FF" fill-opacity=".8"/></svg></div><h1>Acker</h1><p>A quieter place for the web.</p><div class="tip"><span class="key">Ctrl</span> + <span class="key">L</span> <span>to search or enter a website</span></div></main></body></html>
+h1{font-size:42px;font-weight:350;letter-spacing:-1.8px;margin:22px 0 6px}p{color:#9aa8b8;font-size:14px;letter-spacing:.15px;margin:0}
+.search{height:54px;margin:32px auto 25px;display:flex;align-items:center;gap:12px;padding:0 19px;border:1px solid #ffffff20;border-radius:28px;background:linear-gradient(110deg,#ffffff13,#ffffff08);box-shadow:0 12px 35px #0003,inset 0 1px #ffffff12;backdrop-filter:blur(22px);max-width:560px}
+.search svg{width:19px;height:19px;stroke:#9aa8b8;fill:none;stroke-width:1.8;flex:none}.search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#f3f5fa;font:14px 'Segoe UI';user-select:text}.search input::placeholder{color:#929eae}.search button{border:0;border-radius:20px;padding:8px 13px;background:#a99bff;color:#171523;font:600 12px 'Segoe UI';cursor:pointer}
+.shortcuts{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:22px auto 0}.shortcut{width:84px;display:flex;flex-direction:column;align-items:center;gap:9px;text-decoration:none;color:#aeb8c7;font-size:11px}.shortcut:hover{color:#fff}.tile{width:48px;height:48px;border-radius:17px;border:1px solid #ffffff19;background:#ffffff0b;display:grid;place-items:center;color:#c4bbff;font-size:18px;transition:.18s}.shortcut:hover .tile{transform:translateY(-3px);background:#ffffff16;border-color:#ffffff30}
+.tip{display:inline-flex;align-items:center;gap:8px;margin-top:43px;padding:11px 17px;border:1px solid #ffffff16;border-radius:30px;background:#ffffff08;color:#9da9b9;font-size:11px}
+.key{padding:3px 7px;border-radius:6px;background:#ffffff12;border:1px solid #ffffff18;color:#d8deea}
+</style>
+</head>
+<body>
+<main>
+<div class="logo"><svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="a" x1="18" y1="82" x2="72" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#67D9C7"/><stop offset=".52" stop-color="#8BBAFF"/><stop offset="1" stop-color="#B8A6FF"/></linearGradient><linearGradient id="b" x1="47" y1="58" x2="87" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#8BBAFF"/><stop offset="1" stop-color="#C4A4FF"/></linearGradient></defs><path d="M13 82 48 14 58 33 32 82H13Z" fill="url(#a)"/><path d="m51 54 17-9 21 37H67L51 54Z" fill="url(#b)"/><path d="m43 67 35-20-9 14-26 6Z" fill="#D8E0FF" fill-opacity=".8"/></svg></div>
+<h1>Acker</h1><p>A quieter place for the web.</p>
+<form class="search" action="https://duckduckgo.com/" method="get"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input name="q" autofocus autocomplete="off" placeholder="Search the web with DuckDuckGo…"><button type="submit">Search</button></form>
+<div class="shortcuts">
+<a class="shortcut" href="https://www.youtube.com"><span class="tile">▶</span><span>YouTube</span></a>
+<a class="shortcut" href="https://github.com"><span class="tile">⌘</span><span>GitHub</span></a>
+<a class="shortcut" href="https://www.wikipedia.org"><span class="tile">W</span><span>Wikipedia</span></a>
+<a class="shortcut" href="https://mail.google.com"><span class="tile">✉</span><span>Gmail</span></a>
+<a class="shortcut" href="https://www.reddit.com"><span class="tile">◉</span><span>Reddit</span></a>
+</div>
+<div class="tip"><span class="key">Ctrl</span> + <span class="key">L</span><span>to focus the address bar</span></div>
+</main>
+</body>
+</html>
 """;
 
     private const string ShellHtml = """
