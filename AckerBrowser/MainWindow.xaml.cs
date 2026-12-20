@@ -13,7 +13,6 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AckerBrowser", "User Data");
     private readonly AdBlockService _adBlocker = new();
-    private bool _isUpdatingAddress;
 
     public MainWindow()
     {
@@ -24,7 +23,7 @@ public partial class MainWindow : Window
     private async Task CreateTabAsync(string address)
     {
         var view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(17, 19, 24) };
-        var tab = new TabItem { Header = "New tab", Content = view, Tag = view };
+        var tab = new TabItem { Header = "New tab", Tag = view };
         Tabs.Items.Add(tab);
         Tabs.SelectedItem = tab;
 
@@ -87,7 +86,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!value.Contains(' ') && value.Contains('.') && !value.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase))
+        if (!value.Contains(' ') && value.Contains('.') &&
+            !value.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase))
         {
             view.CoreWebView2?.Navigate("https://" + value);
             return;
@@ -96,7 +96,7 @@ public partial class MainWindow : Window
         view.CoreWebView2?.Navigate("https://www.google.com/search?q=" + Uri.EscapeDataString(value));
     }
 
-    private WebView2? ActiveView => (Tabs.SelectedItem as TabItem)?.Content as WebView2;
+    private WebView2? ActiveView => (Tabs.SelectedItem as TabItem)?.Tag as WebView2;
 
     private void AddressBox_KeyDown(object sender, KeyEventArgs e)
     {
@@ -111,27 +111,32 @@ public partial class MainWindow : Window
     private void Home_Click(object sender, RoutedEventArgs e) => ActiveView?.NavigateToString(HomePage);
     private async void NewTab_Click(object sender, RoutedEventArgs e) => await CreateTabAsync("acker://home");
 
-    private async void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (e.Source != Tabs) return;
-        if (ActiveView?.CoreWebView2 is { } core)
-            AddressBox.Text = core.Source;
+        BrowserHost.Children.Clear();
+        if (ActiveView is { } view)
+        {
+            BrowserHost.Children.Add(view);
+            AddressBox.Text = view.CoreWebView2?.Source ?? "";
+        }
         else
+        {
             AddressBox.Text = "";
-        await Task.CompletedTask;
+        }
     }
 
     private void UpdateNavigationState()
     {
-        if (ActiveView?.CoreWebView2 is { } core && !_isUpdatingAddress)
+        if (ActiveView?.CoreWebView2 is { } core)
             AddressBox.Text = core.Source;
-        BlockCountText.Text = $"Trackers blocked: {_adBlocker.BlockedCount}";
+        BlockCountText.Text = $"Requests blocked: {_adBlocker.BlockedCount}";
     }
 
     private void Protection_Click(object sender, RoutedEventArgs e)
     {
         MessageBox.Show(
-            $"Acker's built-in basic tracker and ad filter is active.\n\nRequests blocked this session: {_adBlocker.BlockedCount}\n\nThis early filter is not a replacement for a mature filter engine yet.",
+            $"Acker's starter tracker filter is active.\n\nRequests blocked this session: {_adBlocker.BlockedCount}\n\nThis early denylist is not a replacement for a mature filter engine yet.",
             "Acker Protection", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
