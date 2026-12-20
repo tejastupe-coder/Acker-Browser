@@ -1,0 +1,22 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+    branches: [main, development]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore .\AckerBrowser\AckerBrowser.csproj
+      - name: Build
+        run: dotnet build .\AckerBrowser\AckerBrowser.csproj --configuration Release --no-restore
