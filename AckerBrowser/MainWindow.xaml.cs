@@ -1,9 +1,11 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace AckerBrowser;
 
@@ -12,49 +14,79 @@ public partial class MainWindow : Window
     private readonly string _userDataFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AckerBrowser", "User Data");
+    private readonly string _settingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AckerBrowser", "settings.json");
     private readonly AdBlockService _adBlocker = new();
+    private readonly List<BrowserTab> _tabs = [];
     private CoreWebView2Environment? _environment;
+    private BrowserTab? _activeTab;
+    private string _theme = "midnight";
+    private string _accent = "violet";
+    private bool _shellReady;
 
     public MainWindow()
     {
         InitializeComponent();
-        Loaded += async (_, _) => await CreateTabAsync("acker://home");
-        PreviewKeyDown += (_, e) =>
-        {
-            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == Key.L)
-            {
-                AddressBox.Focus();
-                AddressBox.SelectAll();
-                e.Handled = true;
-            }
-            else if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == Key.T)
-            {
-                _ = CreateTabAsync("acker://home");
-                e.Handled = true;
-            }
-        };
+        Loaded += MainWindow_Loaded;
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
     }
 
-    private async Task CreateTabAsync(string address)
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        var view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(16, 21, 30) };
-        var title = new TextBlock { Text = "Home", VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
-        var close = new Button { Content = "×", FontSize = 15, Padding = new Thickness(5, 0, 5, 1), Margin = new Thickness(8, 0, -4, 0), Tag = null };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        header.Children.Add(title);
-        header.Children.Add(close);
-        var tab = new TabItem { Header = header, Tag = view };
-        close.Tag = tab;
-        close.Click += CloseTab_Click;
-        Tabs.Items.Add(tab);
-        Tabs.SelectedItem = tab;
-
         try
         {
             Directory.CreateDirectory(_userDataFolder);
-            _environment ??= await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
-            await view.EnsureCoreWebView2Async(_environment);
+            LoadPreferences();
+            _environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder);
+            await ChromeView.EnsureCoreWebView2Async(_environment);
+            ChromeView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            ChromeView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            ChromeView.CoreWebView2.WebMessageReceived += Shell_WebMessageReceived;
+            ChromeView.NavigateToString(ShellHtml);
+            _shellReady = true;
+            await CreateTabAsync();
+            SendTheme();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Acker couldn't start its interface.\n\n{ex.Message}", "Acker startup error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
+    private void LoadPreferences()
+    {
+        try
+        {
+            if (!File.Exists(_settingsPath)) return;
+            using var doc = JsonDocument.Parse(File.ReadAllText(_settingsPath));
+            if (doc.RootElement.TryGetProperty("theme", out var theme)) _theme = theme.GetString() ?? "midnight";
+            if (doc.RootElement.TryGetProperty("accent", out var accent)) _accent = accent.GetString() ?? "violet";
+        }
+        catch { }
+    }
+
+    private void SavePreferences()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            File.WriteAllText(_settingsPath, JsonSerializer.Serialize(new { theme = _theme, accent = _accent }));
+        }
+        catch { }
+    }
+
+    private async Task CreateTabAsync(string? address = null)
+    {
+        if (_environment is null) return;
+        var view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(16, 21, 30) };
+        var tab = new BrowserTab(Guid.NewGuid().ToString("N"), view);
+        _tabs.Add(tab);
+
+        try
+        {
+            await view.EnsureCoreWebView2Async(_environment);
             var core = view.CoreWebView2;
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
@@ -63,125 +95,284 @@ public partial class MainWindow : Window
             core.Settings.AreDevToolsEnabled = true;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = true;
-
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-            core.WebResourceRequested += (_, e) => _adBlocker.HandleRequest(core, e);
-            core.NavigationStarting += (_, e) =>
+            core.WebResourceRequested += (_, args) => _adBlocker.HandleRequest(core, args);
+            core.NavigationStarting += (_, args) =>
             {
-                if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) ||
+                if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) ||
                     (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
                 {
-                    e.Cancel = true;
+                    args.Cancel = true;
                     return;
                 }
-                Dispatcher.Invoke(() => { if (Tabs.SelectedItem == tab) AddressBox.Text = e.Uri; });
+                Dispatcher.Invoke(() => { if (_activeTab == tab) SendState(); });
             };
-            core.NavigationCompleted += (_, _) => Dispatcher.Invoke(UpdateNavigationState);
+            core.NavigationCompleted += (_, _) => Dispatcher.Invoke(SendState);
             core.DocumentTitleChanged += (_, _) => Dispatcher.Invoke(() =>
             {
-                title.Text = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "New tab" : TrimTitle(core.DocumentTitle);
+                tab.Title = string.IsNullOrWhiteSpace(core.DocumentTitle) || core.DocumentTitle == "Acker"
+                    ? "New tab" : TrimTitle(core.DocumentTitle);
+                SendState();
             });
-
-            if (address == "acker://home")
-                view.NavigateToString(HomePage);
-            else
-                Navigate(view, address);
+            core.SourceChanged += (_, _) => Dispatcher.Invoke(() => { if (_activeTab == tab) SendState(); });
         }
         catch (Exception ex)
         {
-            title.Text = "Startup error";
-            view.NavigateToString(ErrorPage("Acker couldn't initialize the browser engine.", ex.Message));
+            tab.Title = "Browser error";
+            view.NavigateToString($"<html><body style='background:#10151e;color:white;font:16px Segoe UI;padding:40px'>Browser engine error: {System.Net.WebUtility.HtmlEncode(ex.Message)}</body></html>");
         }
+
+        SelectTab(tab);
+        if (!string.IsNullOrWhiteSpace(address)) Navigate(tab, address);
+        else ShowHome(tab);
     }
 
-    private void CloseTab_Click(object sender, RoutedEventArgs e)
+    private void SelectTab(BrowserTab tab)
     {
-        if (sender is not Button { Tag: TabItem tab }) return;
-        var view = tab.Tag as WebView2;
-        Tabs.Items.Remove(tab);
-        view?.Dispose();
-        if (Tabs.Items.Count == 0) _ = CreateTabAsync("acker://home");
+        if (!_tabs.Contains(tab)) return;
+        _activeTab = tab;
+        BrowserHost.Children.Clear();
+        BrowserHost.Children.Add(tab.View);
+        SendState();
     }
 
-    private static string TrimTitle(string title) => title.Length > 22 ? title[..22] + "…" : title;
+    private void CloseTab(string id)
+    {
+        var tab = _tabs.FirstOrDefault(x => x.Id == id);
+        if (tab is null) return;
+        var index = _tabs.IndexOf(tab);
+        _tabs.Remove(tab);
+        BrowserHost.Children.Remove(tab.View);
+        tab.View.Dispose();
+        if (_tabs.Count == 0) _ = CreateTabAsync();
+        else SelectTab(_tabs[Math.Clamp(index - 1, 0, _tabs.Count - 1)]);
+    }
 
-    private static void Navigate(WebView2 view, string input)
+    private void ShowHome(BrowserTab tab)
+    {
+        tab.Title = "New tab";
+        tab.View.NavigateToString(HomeHtml);
+        SendState();
+    }
+
+    private static string TrimTitle(string value) => value.Length > 26 ? value[..26] + "…" : value;
+
+    private void Navigate(BrowserTab tab, string input)
     {
         var value = input.Trim();
         if (string.IsNullOrWhiteSpace(value)) return;
-
-        if (!value.Contains(' ') && Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        if (Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
             (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
         {
-            view.CoreWebView2?.Navigate(uri.AbsoluteUri);
+            tab.View.CoreWebView2?.Navigate(uri.AbsoluteUri);
             return;
         }
-
         if (!value.Contains(' ') && value.Contains('.') &&
-            !value.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase))
+            !value.Contains("://", StringComparison.Ordinal))
         {
-            view.CoreWebView2?.Navigate("https://" + value);
+            tab.View.CoreWebView2?.Navigate("https://" + value);
             return;
         }
-
-        view.CoreWebView2?.Navigate("https://duckduckgo.com/?q=" + Uri.EscapeDataString(value));
+        tab.View.CoreWebView2?.Navigate("https://duckduckgo.com/?q=" + Uri.EscapeDataString(value));
     }
 
-    private WebView2? ActiveView => (Tabs.SelectedItem as TabItem)?.Tag as WebView2;
-
-    private void AddressBox_KeyDown(object sender, KeyEventArgs e)
+    private void Shell_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if (e.Key != Key.Enter) return;
-        if (ActiveView is { } view) Navigate(view, AddressBox.Text);
-        Keyboard.ClearFocus();
-    }
-
-    private void Back_Click(object sender, RoutedEventArgs e) { if (ActiveView?.CoreWebView2?.CanGoBack == true) ActiveView.CoreWebView2.GoBack(); }
-    private void Forward_Click(object sender, RoutedEventArgs e) { if (ActiveView?.CoreWebView2?.CanGoForward == true) ActiveView.CoreWebView2.GoForward(); }
-    private void Reload_Click(object sender, RoutedEventArgs e) => ActiveView?.CoreWebView2?.Reload();
-    private void Home_Click(object sender, RoutedEventArgs e) => ActiveView?.NavigateToString(HomePage);
-    private async void NewTab_Click(object sender, RoutedEventArgs e) => await CreateTabAsync("acker://home");
-
-    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (e.Source != Tabs) return;
-        BrowserHost.Children.Clear();
-        if (ActiveView is { } view)
+        try
         {
-            BrowserHost.Children.Add(view);
-            AddressBox.Text = view.CoreWebView2?.Source ?? "";
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = doc.RootElement;
+            var type = root.GetProperty("type").GetString();
+            var value = root.TryGetProperty("value", out var v) ? v.GetString() : null;
+            switch (type)
+            {
+                case "navigate":
+                    if (_activeTab is not null && value is not null) Navigate(_activeTab, value);
+                    break;
+                case "newTab": _ = CreateTabAsync(); break;
+                case "closeTab": if (value is not null) CloseTab(value); break;
+                case "selectTab":
+                    var selected = _tabs.FirstOrDefault(x => x.Id == value);
+                    if (selected is not null) SelectTab(selected);
+                    break;
+                case "back": if (_activeTab?.View.CoreWebView2?.CanGoBack == true) _activeTab.View.CoreWebView2.GoBack(); break;
+                case "forward": if (_activeTab?.View.CoreWebView2?.CanGoForward == true) _activeTab.View.CoreWebView2.GoForward(); break;
+                case "reload": _activeTab?.View.CoreWebView2?.Reload(); break;
+                case "home": if (_activeTab is not null) ShowHome(_activeTab); break;
+                case "theme":
+                    if (value is not null && new[] { "midnight", "graphite", "light", "amoled" }.Contains(value)) _theme = value;
+                    SavePreferences(); SendTheme();
+                    break;
+                case "accent":
+                    if (value is not null && new[] { "violet", "blue", "teal", "rose", "amber", "green" }.Contains(value)) _accent = value;
+                    SavePreferences(); SendTheme();
+                    break;
+            }
         }
-        else AddressBox.Text = "";
+        catch { }
     }
 
-    private void UpdateNavigationState()
+    private void SendTheme()
     {
-        if (ActiveView?.CoreWebView2 is { } core) AddressBox.Text = core.Source;
-        BlockCountText.Text = $"{_adBlocker.BlockedCount:N0} requests blocked";
+        if (!_shellReady) return;
+        var payload = JsonSerializer.Serialize(new { type = "theme", theme = _theme, accent = _accent });
+        _ = ChromeView.CoreWebView2.ExecuteScriptAsync($"window.ackerReceive({payload})");
     }
 
-    private void Protection_Click(object sender, RoutedEventArgs e)
+    private void SendState()
     {
-        MessageBox.Show(
-            $"Acker's starter tracker filter is active.\n\nRequests blocked this session: {_adBlocker.BlockedCount}\n\nThis early denylist is not a replacement for a mature filter engine yet.",
-            "Acker Protection", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (!_shellReady) return;
+        var tabs = _tabs.Select(t => new { id = t.Id, title = t.Title }).ToArray();
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "state", tabs, active = _activeTab?.Id,
+            address = _activeTab?.View.CoreWebView2?.Source ?? "",
+            blocked = _adBlocker.BlockedCount
+        });
+        _ = ChromeView.CoreWebView2.ExecuteScriptAsync($"window.ackerReceive({payload})");
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        var settings = new SettingsWindow { Owner = this };
-        settings.ShowDialog();
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        if (e.Key == Key.L || e.Key == Key.K)
+        {
+            _ = ChromeView.CoreWebView2?.ExecuteScriptAsync("document.getElementById('address').focus();document.getElementById('address').select();");
+            e.Handled = true;
+        }
+        else if (e.Key == Key.T) { _ = CreateTabAsync(); e.Handled = true; }
+        else if (e.Key == Key.W && _activeTab is not null) { CloseTab(_activeTab.Id); e.Handled = true; }
+        else if (e.Key == Key.R) { _activeTab?.View.CoreWebView2?.Reload(); e.Handled = true; }
     }
 
-    private const string HomePage = """
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Acker</title><style>
-*{box-sizing:border-box}body{margin:0;background:#10151e;color:#f2f5f9;font:15px Segoe UI,Arial;min-height:100vh;display:grid;place-items:center}
-main{width:min(680px,90vw);margin-top:-7vh;text-align:center}.mark{width:74px;height:74px;border-radius:24px;background:#26313e;color:#a7b5ff;display:grid;place-items:center;font-size:48px;font-weight:300;margin:auto;box-shadow:0 12px 45px #8b9dff20}
-h1{font-size:39px;font-weight:300;letter-spacing:-1.5px;margin:22px 0 5px}p{color:#9aa8b8;margin:0 0 30px}.hint{font-size:12px;color:#8995a5;margin-top:18px}
-</style></head><body><main><div class="mark">A</div><h1>A quieter place for the web.</h1><p>Search, discover, and browse with less noise.</p><div class="hint">Press Ctrl + L to search or enter a website address.</div></main></body></html>
+    private sealed class BrowserTab(string id, WebView2 view)
+    {
+        public string Id { get; } = id;
+        public WebView2 View { get; } = view;
+        public string Title { get; set; } = "New tab";
+    }
+
+    private const string HomeHtml = """
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 18% 5%,#37305c55,transparent 42%),radial-gradient(ellipse at 90% 95%,#12514b55,transparent 42%),#10151e;color:#f3f5fa;font:15px 'Segoe UI',Arial}
+main{text-align:center;margin-top:-4vh}.logo{width:92px;height:92px;border-radius:28px;border:1px solid #ffffff22;background:linear-gradient(145deg,#ffffff19,#ffffff05);box-shadow:0 20px 65px #0005,inset 0 1px #ffffff20;display:grid;place-items:center;margin:auto;color:#a99bff;font-size:58px;font-weight:200}
+h1{font-size:38px;font-weight:300;letter-spacing:-1.5px;margin:22px 0 6px}p{color:#9aa8b8;font-size:14px}.tip{display:inline-block;margin-top:28px;padding:12px 18px;border:1px solid #ffffff19;border-radius:30px;background:#ffffff0b;color:#aab4c3;font-size:12px;backdrop-filter:blur(20px)}
+</style></head><body><main><div class="logo">A</div><h1>Acker</h1><p>A quieter place for the web.</p><div class="tip">Press Ctrl + L to search or enter a website</div></main></body></html>
 """;
 
-    private static string ErrorPage(string title, string detail) =>
-        $"<html><body style='background:#10151e;color:#f2f5f9;font:16px Segoe UI;padding:50px'><h2>{System.Net.WebUtility.HtmlEncode(title)}</h2><p style='color:#9aa8b8'>{System.Net.WebUtility.HtmlEncode(detail)}</p></body></html>";
+    private const string ShellHtml = """
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#10151e;--panel:rgba(25,33,45,.91);--surface:rgba(255,255,255,.065);--surface2:rgba(255,255,255,.105);--line:rgba(255,255,255,.105);--text:#edf1f7;--muted:#929eae;--accent:#a99bff;--green:#78d9b2}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:126px;overflow:hidden;background:var(--bg);font:13px 'Segoe UI',Arial,sans-serif;color:var(--text);user-select:none}
+body{background:linear-gradient(115deg,rgba(80,66,125,.10),transparent 35%,rgba(34,111,104,.09)),var(--bg);border-bottom:1px solid var(--line)}
+#top{height:55px;display:flex;align-items:center;padding:7px 13px 4px;gap:10px;background:rgba(21,28,39,.55);border-bottom:1px solid rgba(255,255,255,.055)}
+.brand{height:34px;display:flex;align-items:center;gap:8px;padding:0 13px;border-radius:20px;background:var(--surface);border:1px solid var(--line);font-size:11px;font-weight:750;letter-spacing:1.2px;flex:none}
+.brandmark{width:8px;height:8px;border-radius:50%;background:#63d6a1;box-shadow:0 0 12px #63d6a177}
+#tabs{display:flex;align-items:center;gap:7px;min-width:0;flex:1;height:100%;overflow:hidden}
+.tab{height:34px;min-width:115px;max-width:210px;flex:1;display:flex;align-items:center;gap:9px;padding:0 11px;border-radius:18px;background:var(--surface);border:1px solid transparent;color:var(--muted);cursor:pointer;transition:.16s ease}
+.tab:hover{background:var(--surface2);color:var(--text)}.tab.active{background:rgba(255,255,255,.13);border-color:var(--line);color:var(--text);box-shadow:inset 0 1px rgba(255,255,255,.08)}
+.favicon{width:17px;height:17px;display:grid;place-items:center;flex:none;color:var(--accent)}.favicon svg{width:16px;height:16px}
+.tabtitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}
+.close{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:15px;opacity:.0;flex:none}.tab:hover .close,.tab.active .close{opacity:.8}.close:hover{background:var(--surface2);color:var(--text)}
+.iconbtn{width:36px;height:34px;border:0;border-radius:12px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;flex:none;transition:.15s}.iconbtn:hover{background:var(--surface2);color:var(--text)}.iconbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#toolbar{height:71px;display:flex;align-items:center;gap:5px;padding:8px 14px 11px}
+.nav{width:34px;height:36px;border:0;border-radius:11px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}.nav:hover{background:var(--surface2);color:var(--text)}.nav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#addresswrap{height:42px;display:flex;align-items:center;gap:10px;flex:1;max-width:760px;margin:0 auto 0  min(8vw,105px);padding:0 14px;border-radius:24px;background:linear-gradient(110deg,rgba(255,255,255,.105),rgba(255,255,255,.065));border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 24px #0002,inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(24px);transition:.18s}
+#addresswrap:focus-within{border-color:color-mix(in srgb,var(--accent) 65%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 13%,transparent),0 8px 24px #0002}
+#addresswrap svg{width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:1.8;flex:none}
+#address{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:13px 'Segoe UI',Arial;user-select:text}#address::placeholder{color:#9aa5b5}
+#shield{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:18px;background:rgba(80,190,145,.12);color:var(--green);font-size:11px;white-space:nowrap}
+#right{display:flex;align-items:center;gap:3px;margin-left:8px}
+#stats{font-size:11px;color:var(--muted);padding:9px 12px;border:1px solid var(--line);border-radius:18px;white-space:nowrap;background:var(--surface)}
+#menu{position:absolute;z-index:20;right:14px;top:48px;width:244px;padding:9px;border-radius:17px;background:rgba(25,32,44,.97);border:1px solid var(--line);box-shadow:0 18px 50px #0008;backdrop-filter:blur(28px);display:none}
+#menu.open{display:block;animation:pop .14s ease-out}@keyframes pop{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.menuhead{font-size:10px;color:var(--muted);letter-spacing:1px;font-weight:700;padding:9px 9px 7px}
+.option{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 9px;border:0;border-radius:9px;background:transparent;color:var(--text);font:12px 'Segoe UI';cursor:pointer;text-align:left}.option:hover{background:var(--surface2)}
+select{background:#252e3b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 7px;font:11px 'Segoe UI';outline:0}
+.swatches{display:flex;gap:9px;padding:7px 9px 11px}.swatch{width:20px;height:20px;border:2px solid transparent;border-radius:50%;cursor:pointer}.swatch.selected{outline:2px solid var(--text);outline-offset:3px}
+@media(max-width:900px){#stats{display:none}#addresswrap{margin-left:12px}.brand{padding:0 9px}.tab{min-width:75px}.tabtitle{font-size:11px}}
+</style></head>
+<body>
+<div id="top">
+ <div class="brand"><span class="brandmark"></span>ACKER</div>
+ <div id="tabs"></div>
+ <button class="iconbtn" title="New tab (Ctrl+T)" onclick="send('newTab')" style="font-size:22px">＋</button>
+</div>
+<div id="toolbar">
+ <button class="nav" title="Back" onclick="send('back')"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h12"/></svg></button>
+ <button class="nav" title="Forward" onclick="send('forward')"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6m6 6H3"/></svg></button>
+ <button class="nav" title="Reload" onclick="send('reload')"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/></svg></button>
+ <button class="nav" title="Home" onclick="send('home')"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></button>
+ <div id="addresswrap">
+  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+  <input id="address" spellcheck="false" autocomplete="off" placeholder="Search, type URL, or command… (Ctrl+K)" />
+  <span id="shield"><svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg> SHIELD</span>
+ </div>
+ <div id="right">
+  <button class="iconbtn" title="Privacy protection" onclick="alert('Acker starter filter is active. This is an early denylist, not a complete tracking protection engine.')"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></button>
+  <button class="iconbtn" title="Settings and themes" onclick="toggleMenu()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.8 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.8-1l-1.7.7-1.4-2.4L7.1 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.8-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.8 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2z"/></svg></button>
+  <div id="stats">0 requests blocked</div>
+ </div>
+</div>
+<div id="menu">
+ <div class="menuhead">APPEARANCE</div>
+ <div class="option"><span>Color theme</span><select id="theme" onchange="send('theme',this.value)"><option value="midnight">Midnight</option><option value="graphite">Graphite</option><option value="amoled">AMOLED</option><option value="light">Light</option></select></div>
+ <div class="option"><span>Accent color</span><span style="color:var(--muted)">Choose below</span></div>
+ <div class="swatches">
+  <button class="swatch" style="background:#a99bff" data-accent="violet" title="Violet" onclick="accent('violet')"></button>
+  <button class="swatch" style="background:#8bbaff" data-accent="blue" title="Blue" onclick="accent('blue')"></button>
+  <button class="swatch" style="background:#67d9c7" data-accent="teal" title="Teal" onclick="accent('teal')"></button>
+  <button class="swatch" style="background:#f09ab8" data-accent="rose" title="Rose" onclick="accent('rose')"></button>
+  <button class="swatch" style="background:#e9be78" data-accent="amber" title="Amber" onclick="accent('amber')"></button>
+  <button class="swatch" style="background:#91d7a7" data-accent="green" title="Green" onclick="accent('green')"></button>
+ </div>
+ <div class="menuhead">BROWSER</div>
+ <button class="option" onclick="send('newTab');toggleMenu()">New tab <span>Ctrl + T</span></button>
+ <button class="option" onclick="send('home');toggleMenu()">Home page</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+function send(type,value){if(window.chrome&&chrome.webview)chrome.webview.postMessage({type,value});}
+$('address').addEventListener('keydown',e=>{if(e.key==='Enter'){send('navigate',$('address').value);$('address').blur();}});
+function toggleMenu(){$('menu').classList.toggle('open')}
+document.addEventListener('click',e=>{if(!$('menu').contains(e.target)&&!e.target.closest('[title="Settings and themes"]'))$('menu').classList.remove('open')});
+function accent(name){send('accent',name)}
+const colors={violet:'#a99bff',blue:'#8bbaff',teal:'#67d9c7',rose:'#f09ab8',amber:'#e9be78',green:'#91d7a7'};
+window.ackerReceive=data=>{
+ if(data.type==='theme'){
+  $('theme').value=data.theme;
+  document.documentElement.style.setProperty('--accent',colors[data.accent]||colors.violet);
+  document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('selected',x.dataset.accent===data.accent));
+  const light=data.theme==='light';
+  const amoled=data.theme==='amoled';
+  const graphite=data.theme==='graphite';
+  const root=document.documentElement;
+  root.style.setProperty('--bg',light?'#edf1f6':amoled?'#050608':graphite?'#17191f':'#10151e');
+  root.style.setProperty('--panel',light?'rgba(255,255,255,.94)':graphite?'rgba(32,35,43,.94)':'rgba(25,33,45,.91)');
+  root.style.setProperty('--surface',light?'rgba(20,30,45,.06)':'rgba(255,255,255,.065)');
+  root.style.setProperty('--surface2',light?'rgba(20,30,45,.11)':'rgba(255,255,255,.105)');
+  root.style.setProperty('--line',light?'rgba(20,30,45,.13)':'rgba(255,255,255,.105)');
+  root.style.setProperty('--text',light?'#1b2430':'#edf1f7');
+  root.style.setProperty('--muted',light?'#667386':'#929eae');
+  document.body.style.background=light?'linear-gradient(115deg,#dfe6f4,#edf1f6 55%,#dcece8)':'linear-gradient(115deg,rgba(80,66,125,.10),transparent 35%,rgba(34,111,104,.09),var(--bg))';
+ }
+ if(data.type==='state'){
+  $('tabs').innerHTML='';
+  (data.tabs||[]).forEach(t=>{
+   const el=document.createElement('div');el.className='tab'+(t.id===data.active?' active':'');
+   const icon=document.createElement('span');icon.className='favicon';icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+   const title=document.createElement('span');title.className='tabtitle';title.textContent=t.title||'New tab';
+   const close=document.createElement('span');close.className='close';close.textContent='×';close.title='Close tab';
+   close.onclick=e=>{e.stopPropagation();send('closeTab',t.id)};
+   el.append(icon,title,close);el.onclick=()=>send('selectTab',t.id);$('tabs').append(el);
+  });
+  $('address').value=data.address&&data.address!=='about:blank'?data.address:'';
+  $('stats').textContent=(data.blocked||0).toLocaleString()+' requests blocked';
+ }
+};
+</script></body></html>
+""";
 }
